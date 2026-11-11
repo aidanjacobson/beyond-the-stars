@@ -1,0 +1,17 @@
+# Install:  sudo cp deploy/beyond-the-stars.service /etc/systemd/system/
+# Edit WorkingDirectory to wherever you cloned the repo, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now beyond-the-stars
+[Unit]
+Description=Beyond the Stars (nginx container)
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/home/ronald/projects/beyond-the-stars
+ExecStart=/usr/local/bin/docker-compose up -d
+ExecStop=/usr/local/bin/docker-compose down
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond the Stars</title>
+<meta name="description" content="An interactive data story: a film is more than its star rating. Audience disagreement, money and emotion tell the rest.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"></div>
+<button class="theme-toggle" id="theme" aria-label="Toggle light and dark theme">Light / dark</button>
+<noscript><p style="padding:24px">This story is interactive and needs JavaScript.</p></noscript>
+
+<header class="hero">
+  <div>
+    <div class="kicker">CSE 478 &middot; Data visualization storytelling</div>
+    <h1>Beyond the <em>Stars</em></h1>
+    <div class="stars" aria-hidden="true">★ ★ ★ ★ ☆</div>
+    <p>A film gets one number on a review site. This is the story of everything that number leaves out: who disagrees, what it earned, and how it made people feel.</p>
+    <div class="cue">scroll to begin ↓</div>
+  </div>
+</header>
+
+<section id="story" aria-label="The story">
+  <div class="stage" id="stage" role="img" aria-label="Beyond the Stars">
+    <canvas id="dots"></canvas>
+    <svg id="overlay" aria-hidden="true"></svg>
+    <div class="pair" id="pair"></div>
+    <div class="views" id="views"></div>
+  </div>
+
+  <div class="steps">
+    <section class="step" data-scene="strip"><article class="card">
+      <p class="eyebrow">1 &middot; The number</p>
+      <h3>Every film gets one number.</h3>
+      <p>Sites like Letterboxd and IMDb boil a film down to its average stars. Here are <b data-bind="n_films"></b> films, one dot each, sorted by that number. Half of them land between <b data-bind="q1"></b> and <b data-bind="q3"></b> stars.</p>
+      <p>Hover any dot. Everything below uses these same films, so you can watch them move.</p>
+    </article></section>
+
+    <section class="step" data-scene="strip-hook"><article class="card">
+      <p class="eyebrow">1 &middot; The number</p>
+      <h3>Six films. One rating.</h3>
+      <p><span data-bind="same_stars"></span> all sit at about 4 stars. If the number told the whole story, they would be the same film.</p>
+      <p>They are not. Hold on to them: we will come back and show what the stars hide.</p>
+    </article></section>
+
+    <section class="step" data-scene="landscape"><article class="card">
+      <p class="eyebrow">2 &middot; The landscape</p>
+      <h3>Older films score higher. Why?</h3>
+      <p>Spread the films out by release year. The median film from the 1930s to the 1960s earns about <b data-bind="med_old"></b> stars; by the 1990s it is <b data-bind="med_90"></b>.</p>
+      <p>Films did not get worse. This is survivorship: only the classics are still watched and rated, so old films are a hand-picked group. The stars partly measure <i>which films were kept</i>.</p>
+    </article></section>
+
+    <section class="step" data-scene="landscape-era"><article class="card">
+      <p class="eyebrow">2 &middot; The landscape</p>
+      <h3>A note on what you are looking at.</h3>
+      <p>Our audience-agreement data (MovieLens) stops in <b>2000</b>, and <b data-bind="share_90s"></b> of these films come from the 1990s. This is not all of cinema. It is a deep look at classic and 1990s films, where we have <b data-bind="n_ml_ratings"></b> individual ratings to look inside.</p>
+      <p class="note">Letterboxd itself holds 95,000+ rated films; we use it everywhere, but only these <span data-bind="n_films"></span> can be matched to MovieLens.</p>
+    </article></section>
+
+    <section class="step" data-scene="genre"><article class="card">
+      <p class="eyebrow">3 &middot; Genre</p>
+      <h3>Genre tilts the odds.</h3>
+      <p>Across all 94,797 rated Letterboxd films, blends like documentary&ndash;music and drama&ndash;animation sit above the average, while horror and action combinations sit below.</p>
+      <p>Same stars, different baselines: a 3.4 means something different for a documentary than for a horror film. Hover any cell.</p>
+    </article></section>
+
+    <section class="step" data-scene="network"><article class="card">
+      <p class="eyebrow">4 &middot; The people</p>
+      <h3>The same names keep showing up.</h3>
+      <p>Directors and actors who appear in at least three films rated 3.9 or higher, linked when they share a film. Great films are not scattered at random: the same filmmakers and casts recur.</p>
+      <p>Drag a node. Hover to see their films.</p>
+    </article></section>
+
+    <section class="step" data-scene="agree"><article class="card">
+      <p class="eyebrow">5 &middot; Do we agree?</p>
+      <h3>An average hides the argument.</h3>
+      <p>Letterboxd stars and MovieLens averages agree closely (<b>r = <span data-bind="corr_lb_ml"></span></b>). But an average cannot show whether people agreed to get there.</p>
+      <p>Here each film sits by its MovieLens average and by how <b>spread out</b> its individual ratings are. Higher means a more divided audience.</p>
+    </article></section>
+
+    <section class="step" data-scene="agree-pair"><article class="card">
+      <p class="eyebrow">5 &middot; Do we agree?</p>
+      <h3>Same average, different audience.</h3>
+      <p><b data-bind="pair_a"></b> and <b data-bind="pair_b"></b> both average about <b data-bind="pair_mean"></b> stars. Look at the bars: in one, most viewers land near the middle; in the other, viewers pile up at both ends.</p>
+      <p>One number, two completely different rooms.</p>
+    </article></section>
+
+    <section class="step" data-scene="agree-extremes"><article class="card">
+      <p class="eyebrow">5 &middot; Do we agree?</p>
+      <h3>Fighting words, and crowd-pleasers.</h3>
+      <p><span class="k" style="background:var(--orange)"></span>The most divisive: <span data-bind="controversial"></span>.</p>
+      <p><span class="k" style="background:var(--blue)"></span>Near-unanimous: <span data-bind="consensus"></span>.</p>
+      <p class="note">Only films with 400+ MovieLens ratings are named here.</p>
+    </article></section>
+
+    <section class="step" data-scene="money"><article class="card">
+      <p class="eyebrow">6 &middot; Money</p>
+      <h3>Does the money follow the stars?</h3>
+      <p><b data-bind="n_money"></b> films have a usable TMDB budget and revenue. If stars meant success, the stronger-blue (higher-rated) dots would climb toward the top.</p>
+      <p>They do not. Across these films, stars and revenue are almost unrelated (<b>r = <span data-bind="corr_rating_revenue"></span></b>), and higher budgets slightly <i>lower</i> the stars (<b>r = <span data-bind="corr_rating_budget"></span></b>). <b data-bind="share_losers"></b> lost money outright.</p>
+    </article></section>
+
+    <section class="step" data-scene="money-contrast"><article class="card">
+      <p class="eyebrow">6 &middot; Money</p>
+      <h3>Beloved and broke. Huge and middling.</h3>
+      <p><span class="k" style="background:var(--violet)"></span>Loved (4.1+ stars) but earned less than they cost: <span data-bind="flops_loved"></span>.</p>
+      <p><span class="k" style="background:var(--orange)"></span>Giant earners with middling stars (3.2 or less): <span data-bind="hits_meh"></span>.</p>
+      <p class="note">Median film here returned <span data-bind="median_roi"></span>&times; its budget.</p>
+    </article></section>
+
+    <section class="step" data-scene="emo-valence"><article class="card">
+      <p class="eyebrow">7 &middot; The feeling</p>
+      <h3>Sad is not bad.</h3>
+      <p>We read <b data-bind="n_reviews"></b> popular Letterboxd reviews of these films with a 28-emotion model and scored each film's <b>mood</b>: positive emotion minus negative. Stars and mood are only weakly related (<b>r = <span data-bind="corr_rating_valence"></span></b>).</p>
+      <p><span class="k" style="background:var(--violet)"></span>Loved for being dark: <span data-bind="sad_beloved"></span>. <span class="k" style="background:var(--orange)"></span>Panned but fun: <span data-bind="fun_panned"></span>.</p>
+      <p class="note">Mood comes from at most 10 popular reviews per film, so treat single films as hints, not verdicts.</p>
+    </article></section>
+
+    <section class="step" data-scene="emo-words"><article class="card">
+      <p class="eyebrow">7 &middot; The feeling</p>
+      <h3>The words behind each emotion.</h3>
+      <p>Across all 706,728 English reviews in our Letterboxd data, these are the words that set each emotion apart. Pick an emotion above the cloud.</p>
+      <p>Try <b>loved</b> against <b>panned</b>: loved films get &ldquo;masterpiece&rdquo; and tears; panned films get &ldquo;worst&rdquo; and &ldquo;cgi&rdquo;. Notice that loved lists also surface concerts and TV series, which Letterboxd counts as films.</p>
+    </article></section>
+
+    <section class="step" data-scene="emo-genre"><article class="card">
+      <p class="eyebrow">7 &middot; The feeling</p>
+      <h3>Genres have feelings.</h3>
+      <p><b data-bind="amuse_genre"></b> reviews carry <b>+<span data-bind="amuse_pct"></span>%</b> more amusement than the average film, <b data-bind="fear_genre"></b> carries <b>+<span data-bind="fear_pct"></span>%</b> more fear, and <b data-bind="sad_genre"></b> carries <b>+<span data-bind="sad_pct"></span>%</b> more sadness.</p>
+      <p>Two films at 4 stars can be 4 stars for opposite reasons.</p>
+    </article></section>
+
+    <section class="step" data-scene="emo-likes"><article class="card">
+      <p class="eyebrow">7 &middot; The feeling</p>
+      <h3>The crowd rewards anger.</h3>
+      <p>Reviews expressing <b data-bind="likes_top"></b> earn a median of <b data-bind="likes_top_n"></b> likes; admiration earns <b data-bind="likes_adm_n"></b>. Anger gets <b data-bind="likes_ratio"></b>&times; the likes of admiration.</p>
+      <p>The reviews that rise to the top of a film's page are not a neutral sample of how it felt.</p>
+    </article></section>
+
+    <section class="step" data-scene="dna"><article class="card">
+      <p class="eyebrow">8 &middot; Movie DNA</p>
+      <h3>Same stars, six different shapes.</h3>
+      <p>Put it all together. Each film becomes a shape: stars, agreement, reach, box office, return and mood in the middle; the emotions of its reviews around the edge.</p>
+      <p>The six films from the start all sit near 4 stars. Their DNA could not look less alike. <b>Now try it yourself below.</b></p>
+    </article></section>
+  </div>
+</section>
+
+<section class="section explorer" id="explore">
+  <h2>Explore Movie DNA</h2>
+  <p class="lede">Pick a star rating and see which films live there. By default we show the 18 films with the most <em>different</em> shapes, because that is the point: a star rating is a bucket, not a film. Click up to two to compare.</p>
+  <div id="explorer-root"></div>
+</section>
+
+<section class="section method" id="method">
+  <h2>How this was made</h2>
+  <p class="lede">Three data sources, one set of films, and some honest limits.</p>
+  <table>
+    <tr><th>Source</th><th>What we used</th></tr>
+    <tr><td>Letterboxd All Movie Data (Hugging Face, pkchwy)</td><td>847,209 films; we use the 94,797 with a rating and reviews. Stars, genres, cast, directors and up to 10 popular reviews per film.</td></tr>
+    <tr><td>MovieLens 1M (GroupLens)</td><td>1,000,209 ratings; we use every film's full 1&ndash;5 rating distribution to measure agreement.</td></tr>
+    <tr><td>TMDB 5000 Movies</td><td>Budget, revenue and popularity. Values under $10,000 are treated as missing.</td></tr>
+  </table>
+  <h3>Derived measures</h3>
+  <ul>
+    <li><b>Disagreement</b> = standard deviation of a film's MovieLens ratings.</li>
+    <li><b>Review emotion</b> = 28-label GoEmotions model (SamLowe/roberta-base-go_emotions) on each review, averaged per film and weighted by log(1 + likes).</li>
+    <li><b>Mood</b> = sum of positive emotions minus sum of negative emotions.</li>
+    <li><b>Word clouds</b> = log-odds of a word in one group of reviews versus all others (words used in 25+ films only; profanity masked).</li>
+    <li><b>DNA axes</b> = percentile ranks inside our 2,519 films.</li>
+  </ul>
+  <h3>Limits we want you to know about</h3>
+  <ul>
+    <li>Films are matched across sources by title and year; <b data-bind="n_films"></b> match MovieLens and <b data-bind="n_money"></b> also have usable money data. The rest sit out of the money view.</li>
+    <li>MovieLens ends in 2000 and TMDB&rsquo;s sample is small, so this is a story about classic and 1990s films.</li>
+    <li>Letterboxd gives at most 10 popular reviews per film. Emotion is a sample of the loudest voices, not the whole audience.</li>
+    <li>Emotion models misread sarcasm and slang (&ldquo;disgustingly good&rdquo;). A few films will be labelled wrongly.</li>
+    <li>Letterboxd counts concerts and TV specials as films, so they appear in the all-film views (genre, words).</li>
+    <li>Some Letterboxd text lost curly quotes to an encoding error in the source; we repair apostrophes where we can.</li>
+  </ul>
+  <p>Team: Aidan Jacobson, Andrew Smith, Jacob Amstutz, Ronald McInnes, Sutton Harr.</p>
+</section>
+<footer>Beyond the Stars &middot; CSE 478 &middot; built with D3 v7, plain JavaScript and CSS</footer>
+
+<div id="tooltip" role="tooltip"></div>
+
+<script src="lib/d3.min.js"></script>
+<script src="data/films.js"></script>
+<script src="data/emotions.js"></script>
+<script src="data/stats.js"></script>
+<script src="data/words.js"></script>
+<script src="data/genre_matrix.js"></script>
+<script src="data/genre_emo.js"></script>
+<script src="data/likes.js"></script>
+<script src="data/network.js"></script>
+<script src="js/util.js"></script>
+<script src="js/dots.js"></script>
+<script src="js/views.js"></script>
+<script src="js/dna.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
