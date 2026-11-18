@@ -10,7 +10,30 @@ window.BTS = (function () {
     seq0: css("--seq0"), seq1: css("--seq1"),
   });
   B.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches || /[?&]still/.test(location.search);
-  B.films = window.FILMS;
+  // Spoiler rule: a review whose text contains "may contain spoilers" (any case) is never displayed.
+  // A film whose stored reviews are all spoiler-flagged is left out of the visualization entirely.
+  const SPOILER = /may contain spoilers/i;
+  B.films = [];
+  for (const f of window.FILMS) {
+    const all = f.q || [], clean = all.filter((r) => !SPOILER.test(r.t));
+    if (all.length > 0 && clean.length === 0) continue;   // every stored review spoils: drop the film
+    B.films.push({ ...f, q: clean });
+  }
+  B.hiddenSpoilerFilms = window.FILMS.length - B.films.length;
+  // The six cast films must all be visible: a hidden cast film is replaced by the visible film
+  // with the same leaning emotion whose rating is closest to it (not already in the cast).
+  {
+    const visible = new Set(B.films.map((f) => f.id));
+    const cast = window.STATS.same_stars;
+    const used = new Set(cast.map((c) => c.id));
+    window.STATS.same_stars = cast.map((p) => {
+      if (visible.has(p.id)) return p;
+      const gone = window.FILMS.find((f) => f.id === p.id);
+      const best = B.films.filter((f) => f.top === p.e && !used.has(f.id)).sort((a, b) => Math.abs(a.r - gone.r) - Math.abs(b.r - gone.r))[0];
+      used.add(best.id);
+      return { id: best.id, e: p.e, replaced: p.id };
+    });
+  }
   B.byId = new Map(B.films.map((f) => [f.id, f]));
   B.stats = window.STATS;
   B.EMO = window.EMOTIONS;
@@ -58,15 +81,17 @@ window.BTS = (function () {
       h.map((p, i) => `<rect x="${i * bw + 1}" y="${ht - (p / m) * (ht - 2)}" width="${bw - 2}" height="${(p / m) * (ht - 2)}" rx="2" fill="${color}"/>`).join("") + `</svg>`;
   };
 
+  const titleCase = (s) => String(s).replace(/[^\s·&()\/-]+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+  B.titleCase = titleCase;
   B.filmTip = (film, extra = "") => {
     const t = B.theme();
-    const emo = film.top ? `<div class="row"><span>review mood</span><b>${film.top}</b></div>` : "";
+    const emo = film.top ? `<div class="row"><span>Review Mood</span><b>${titleCase(film.top)}</b></div>` : "";
     const q = film.q && film.q[0] ? `<div class="q">&ldquo;${film.q[0].t.slice(0, 150)}${film.q[0].t.length > 150 ? "&hellip;" : ""}&rdquo;</div>` : "";
     return `<h5>${film.t} <span style="font-weight:400;color:${t.ink2}">(${film.y})</span></h5>
-      <div class="sub">${film.g.slice(0, 3).join(" · ")}</div>
-      <div class="row"><span>Letterboxd stars</span><b>${f.r2(film.r)}</b></div>
-      <div class="row"><span>MovieLens avg ± spread</span><b>${f.r2(film.ml.m)} ± ${f.r2(film.ml.s)}</b></div>
-      ${film.tm ? `<div class="row"><span>budget → revenue</span><b>${f.money(film.tm.b)} → ${f.money(film.tm.rv)}</b></div>` : ""}
+      <div class="sub">${titleCase(film.g.slice(0, 3).join(" · "))}</div>
+      <div class="row"><span>Letterboxd Stars</span><b>${f.r2(film.r)}</b></div>
+      <div class="row"><span>MovieLens Avg ± Spread</span><b>${f.r2(film.ml.m)} ± ${f.r2(film.ml.s)}</b></div>
+      ${film.tm ? `<div class="row"><span>Budget → Revenue</span><b>${f.money(film.tm.b)} → ${f.money(film.tm.rv)}</b></div>` : ""}
       ${emo}${B.histSVG(film.ml.h, t.blue)}${extra}${q}`;
   };
 
@@ -92,9 +117,5 @@ window.BTS = (function () {
     return out;
   };
 
-  B.onTheme = (fn) => {
-    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", fn);
-    new MutationObserver(fn).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
-  };
   return B;
 })();
