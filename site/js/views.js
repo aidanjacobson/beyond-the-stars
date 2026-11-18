@@ -89,18 +89,24 @@ BTS.views = (function () {
   // ================= word cloud (own spiral layout: d3-cloud is not in core d3)
   const WC = { key: "admiration" };
   const wcTitles = { loved: "films rated 4.0+", panned: "films rated 2.5 or less" };
-  const measure = (() => { const c = document.createElement("canvas").getContext("2d"); return (s, size) => { c.font = `700 ${size}px ui-sans-serif, system-ui, sans-serif`; return c.measureText(s).width; }; })();
-  function layoutWords(words, w, h) {
-    const placed = [], out = [], cx = w / 2, cy = h / 2, maxF = Math.min(78, w / 6.5);
+  // One font for measuring and drawing, so the layout's boxes match what is rendered.
+  const WC_FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  const measureIn = (svg) => (s, size) => {
+    const t = svg.append("text").attr("font-size", size).attr("font-weight", 700).style("font-family", WC_FONT).text(s);
+    const width = t.node().getComputedTextLength(); t.remove(); return width;
+  };
+  // Spiral placement. Each word claims a padded box (ascent + descent + padding); a word that cannot find a free spot is dropped, never overlapped.
+  function layoutWords(words, w, h, measure) {
+    const placed = [], out = [], cx = w / 2, cy = h / 2, maxF = Math.min(78, w / 6.5), PAD = 4;
     for (const wd of words) {
-      const size = 13 + Math.pow(wd.v, 1.35) * (maxF - 13), tw = measure(wd.w, size), th = size * 0.92;
+      const size = 13 + Math.pow(wd.v, 1.35) * (maxF - 13), tw = measure(wd.w, size), asc = size * 0.8, desc = size * 0.28;
       let ok = false, a = 0;
-      for (let i = 0; i < 2600 && !ok; i++) {
-        a += 0.35; const r = 2.1 * a, x = cx + r * Math.cos(a) * 1.7 - tw / 2, y = cy + r * Math.sin(a) - th / 2;
-        const bx = { x0: x - 3, x1: x + tw + 3, y0: y - 3, y1: y + th + 3 };
+      for (let i = 0; i < 4000 && !ok; i++) {
+        a += 0.3; const r = 2.1 * a, x = cx + r * Math.cos(a) * 1.7 - tw / 2, by = cy + r * Math.sin(a);
+        const bx = { x0: x - PAD, x1: x + tw + PAD, y0: by - asc - PAD, y1: by + desc + PAD };
         if (bx.x0 < 0 || bx.x1 > w || bx.y0 < 0 || bx.y1 > h) continue;
         if (placed.some((p) => !(bx.x1 < p.x0 || bx.x0 > p.x1 || bx.y1 < p.y0 || bx.y0 > p.y1))) continue;
-        placed.push(bx); out.push({ ...wd, size, x: x, y: y + th * 0.82 }); ok = true;
+        placed.push(bx); out.push({ ...wd, size, x, y: by }); ok = true;
       }
     }
     return out;
@@ -117,13 +123,17 @@ BTS.views = (function () {
       const meta = W._meta, isGroup = k === "loved" || k === "panned";
       el.querySelector("#wc-title").textContent = isGroup ? `Words that set apart reviews of ${B.fmt.n(meta[k + "_films"])} ${wcTitles[k]} (log-odds, film level)` : `Words that set apart reviews where the top emotion is ${k} (log-odds, ${B.fmt.n(meta.reviews)} reviews)`;
       const color = k === "loved" ? t.blue : k === "panned" ? t.orange : B.emoColor(k);
-      const words = layoutWords(W[k].slice(0, 55), w, h);
+      const words = layoutWords(W[k].slice(0, 55), w, h, measureIn(svg));
       svg.attr("viewBox", `0 0 ${w} ${h}`);
-      svg.selectAll("text").data(words, (d) => d.w + k).join(
-        (e) => e.append("text").attr("x", (d) => d.x).attr("y", (d) => d.y).attr("font-size", (d) => d.size).attr("font-weight", 700).attr("fill", color).attr("opacity", 0).style("fill", color)
-          .text((d) => d.w).call((s) => s.transition().duration(B.reduced ? 0 : 500).delay((d, i) => (B.reduced ? 0 : i * 8)).attr("opacity", (d) => 0.55 + 0.45 * d.v)),
-        (u) => u, (x) => x.remove());
-      svg.selectAll("text").style("fill", color);
+      const op = (d) => 0.55 + 0.45 * d.v, red = B.reduced;
+      // keyed by word: a word shared by two emotions glides to its new spot; words that leave are removed at once (no ghosts)
+      svg.selectAll("text.wc").data(words, (d) => d.w).join(
+        (e) => e.append("text").attr("class", "wc").style("font-family", WC_FONT).attr("font-weight", 700).attr("x", (d) => d.x).attr("y", (d) => d.y)
+          .attr("font-size", (d) => d.size).style("fill", color).attr("opacity", 0).text((d) => d.w)
+          .call((s) => s.transition().duration(red ? 0 : 500).delay((d, i) => (red ? 0 : i * 8)).attr("opacity", op)),
+        (u) => u.call((s) => s.transition().duration(red ? 0 : 380).ease(d3.easeSinOut)
+          .attr("x", (d) => d.x).attr("y", (d) => d.y).attr("font-size", (d) => d.size).style("fill", color).attr("opacity", op)),
+        (x) => x.remove());
     },
   });
 
@@ -155,7 +165,8 @@ BTS.views = (function () {
       const hi = D[0].emotion, lo = D.find((d) => d.emotion === "admiration") ? "admiration" : D[D.length - 1].emotion;
       const col = (e) => (e === hi ? t.orange : e === lo ? t.blue : t.dot);
       svg.append("g").selectAll("line").data(x.ticks(5)).join("line").attr("class", "gridline").attr("x1", (v) => x(v)).attr("x2", (v) => x(v)).attr("y1", m.t).attr("y2", h - m.b);
-      svg.append("g").selectAll("rect").data(D).join("rect").attr("x", m.l).attr("y", (d) => y(d.emotion)).attr("height", y.bandwidth()).attr("width", (d) => x(d.median) - m.l).attr("rx", 4).attr("fill", (d) => col(d.emotion))
+      svg.append("g").selectAll("rect").data(D).join("rect").attr("x", m.l).attr("y", (d) => y(d.emotion)).attr("height", y.bandwidth()).attr("width", 0).attr("rx", 4).attr("fill", (d) => col(d.emotion))
+        .call((s) => s.transition().duration(B.reduced ? 0 : 700).delay((d, i) => (B.reduced ? 0 : i * 70)).attr("width", (d) => x(d.median) - m.l))
         .on("pointermove", (e, d) => B.tip.show(`<h5>${d.emotion}</h5><div class="row"><span>median likes</span><b>${d.median}</b></div><div class="row"><span>mean likes</span><b>${d.mean}</b></div><div class="row"><span>reviews</span><b>${B.fmt.n(d.n)}</b></div>`, e.clientX, e.clientY)).on("pointerleave", () => B.tip.hide());
       svg.append("g").selectAll("text.n").data(D).join("text").attr("x", m.l - 8).attr("y", (d) => y(d.emotion) + y.bandwidth() / 2 + 4).attr("text-anchor", "end").attr("font-size", 12).text((d) => d.emotion);
       svg.append("g").selectAll("text.v").data(D).join("text").attr("x", (d) => x(d.median) + 6).attr("y", (d) => y(d.emotion) + y.bandwidth() / 2 + 4).attr("font-size", 11.5).style("fill", t.ink).text((d) => d.median);

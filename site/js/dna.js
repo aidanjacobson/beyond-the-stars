@@ -15,7 +15,7 @@ BTS.dna = (function () {
     f.emo.forEach((e, i) => {
       const L = MAXL * Math.sqrt(Math.min(1, e / 0.35)) + 1.5;
       const d = arc({ innerRadius: R0 + 3, outerRadius: R0 + 3 + L, startAngle: (i * 30 + 3) * Math.PI / 180, endAngle: (i * 30 + 27) * Math.PI / 180, cornerRadius: 2.5 });
-      parts.push(`<path d="${d}" fill="${col(B.EMO[i])}" fill-opacity=".85"><title>${B.EMO[i]} ${(e * 100).toFixed(0)}%</title></path>`);
+      parts.push(`<path class="petal" data-emo="${B.EMO[i]}" data-pct="${(e * 100).toFixed(0)}" d="${d}" fill="${col(B.EMO[i])}" fill-opacity=".85"/>`);
     });
     const pts = f.pr.map((p, k) => pt(IN0 + INSPAN * (p == null ? 0 : p), k));
     for (let k = 0; k < 6; k++) parts.push(`<line x1="0" y1="0" x2="${pt(R0, k)[0]}" y2="${pt(R0, k)[1]}" stroke="var(--grid)"/>`);
@@ -23,8 +23,13 @@ BTS.dna = (function () {
     f.pr.forEach((p, k) => parts.push(p == null
       ? `<circle cx="${pts[k][0]}" cy="${pts[k][1]}" r="3.2" fill="var(--bg)" stroke="var(--mute)" stroke-width="1.3"/>`
       : `<circle cx="${pts[k][0]}" cy="${pts[k][1]}" r="2.8" fill="var(--blue)"/>`));
-    if (o.numbers) for (let k = 0; k < 6; k++) { const [x, y] = pt(R0 - 1, k); parts.push(`<circle cx="${x}" cy="${y}" r="7.5" fill="var(--ink)"/><text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--bg)">${k + 1}</text>`); }
-    return `<svg class="glyph" viewBox="-104 -104 208 208" role="img" aria-label="Movie DNA glyph for ${f.t}">${parts.join("")}</svg>`;
+    if (o.numbers) for (let k = 0; k < 6; k++) {
+      const [x, y] = pt(122, k), anchor = Math.abs(x) < 8 ? "middle" : x < 0 ? "end" : "start";
+      parts.push(`<text x="${x}" y="${y + 4.5}" text-anchor="${anchor}" font-size="13" font-weight="700" fill="var(--ink2)" class="dna-axis">${AXES[k][0]}</text>`);
+    }
+    // labelled glyphs get a wider viewBox so every axis label sits inside the SVG box, never over neighbouring text
+    const vb = o.numbers ? "-190 -150 380 300" : "-104 -104 208 208";
+    return `<svg class="glyph" viewBox="${vb}" role="img" aria-label="Movie DNA glyph for ${f.t}">${parts.join("")}</svg>`;
   }
   const legendHTML = () => `<div class="legend"><span><i class="k" style="background:var(--blue)"></i>positive: admiration, love, joy, excitement, amusement</span><span><i class="k" style="background:var(--aqua)"></i>curiosity, surprise</span><span><i class="k" style="background:var(--violet)"></i>sadness, fear</span><span><i class="k" style="background:var(--orange)"></i>disappointment, annoyance, anger</span></div>`;
 
@@ -36,7 +41,7 @@ BTS.dna = (function () {
       el.innerHTML = `<p class="vtitle">Movie DNA: one shape per film</p>
         <div class="anat"><div class="anat-glyph">${glyphSVG(hero.f, { numbers: true })}<div class="anat-cap"><b>${hero.f.t}</b> (${hero.f.y})<br><small>${hero.f.r.toFixed(2)} stars</small></div></div>
           <div><ol class="axes">${AXES.map((a, i) => `<li><b>${a[0]}</b> ${a[1]}</li>`).join("")}</ol>
-          <p class="anat-note"><b>Inner polygon:</b> six percentile ranks among our 2,519 films (outer ring = highest, dashed ring = median). <b>Petals:</b> the 12 emotions in the film's reviews; longer = stronger.</p></div></div>
+          <p class="anat-note"><b>Inner polygon:</b> six percentile ranks among our ${B.fmt.n(B.films.length)} films (outer ring = highest, dashed ring = median). <b>Petals:</b> the 12 emotions in the film's reviews; longer = stronger.</p></div></div>
         <p class="vtitle" style="margin-top:14px">Six well-known films, all about 4 stars</p>
         <div class="six">${picks.map((p) => `<div class="six-card">${glyphSVG(p.f)}<div class="t">${p.f.t}</div><div class="s">${p.f.r.toFixed(2)} stars &middot; leans <b>${p.e}</b></div></div>`).join("")}</div>${legendHTML()}`;
     },
@@ -64,7 +69,7 @@ BTS.dna = (function () {
     const grid = document.getElementById("dna-grid");
     grid.innerHTML = shown.length ? shown.map((f) => `<button class="dna-card" data-id="${f.id}" aria-pressed="${S.sel.includes(f.id)}">${glyphSVG(f)}<div class="t">${f.t}</div><div class="s">${f.y} &middot; ${f.r.toFixed(2)} stars</div></button>`).join("") : `<p class="empty">No films match these filters. Widen the star range or clear a filter.</p>`;
     grid.querySelectorAll(".dna-card").forEach((b) => { const id = +b.dataset.id; b.addEventListener("click", () => toggle(id)); const f = B.byId.get(id);
-      b.addEventListener("pointermove", (e) => B.tip.show(B.filmTip(f), e.clientX, e.clientY)); b.addEventListener("pointerleave", () => B.tip.hide()); });
+      b.addEventListener("pointermove", (e) => { if (!e.target.closest(".petal")) B.tip.show(B.filmTip(f), e.clientX, e.clientY); }); b.addEventListener("pointerleave", () => B.tip.hide()); });
   }
   function toggle(id) { const i = S.sel.indexOf(id); if (i >= 0) S.sel.splice(i, 1); else { S.sel.push(id); if (S.sel.length > 2) S.sel.shift(); } renderGrid(); renderCompare(); }
   function renderCompare() {
@@ -73,9 +78,19 @@ BTS.dna = (function () {
     el.innerHTML = S.sel.map((id) => { const f = B.byId.get(id), q = f.q[0];
       return `<div class="cmp">${glyphSVG(f, { numbers: true }).replace('class="glyph"', 'class="glyph"')}<div><h4>${f.t} <span style="font-weight:400">(${f.y})</span></h4><div class="meta">${f.g.slice(0, 3).join(" · ")}${f.d ? " · dir. " + f.d.split("|")[0] : ""}</div>
         <div class="stats">Letterboxd <b>${f.r.toFixed(2)}</b> stars<br>MovieLens <b>${f.ml.m.toFixed(2)}</b> ± ${f.ml.s.toFixed(2)} (${B.fmt.n(f.ml.n)} ratings)<br>${f.tm ? `Budget <b>${B.fmt.money(f.tm.b)}</b> → revenue <b>${B.fmt.money(f.tm.rv)}</b><br>` : "Budget and revenue: not available<br>"}Review mood leans <b>${f.top || "n/a"}</b> (${f.nr} reviews read)</div>
-        ${B.histSVG(f.ml.h, "var(--blue)", 150, 36)}${q ? `<blockquote>&ldquo;${q.t}&rdquo;</blockquote>` : ""}</div></div>`; }).join("");
+        <div style="font-size:12px;color:var(--ink2);margin-top:6px">MovieLens rating distribution: share of ratings at each star level</div>${B.histSVG(f.ml.h, "var(--blue)", 150, 36)}<div style="display:flex;justify-content:space-between;width:150px;font-size:11px;color:var(--mute)"><span>1★</span><span>3★</span><span>5★</span></div>${q ? `<blockquote>&ldquo;${q.t}&rdquo;</blockquote>` : ""}</div></div>`; }).join("");
+  }
+  // petals: show an HTML tooltip (B.tip) instead of the browser's native <title> bubble
+  let onPetal = false;
+  function petalTip(e) {
+    const p = e.target.closest ? e.target.closest(".petal") : null;
+    if (p) {
+      onPetal = true;
+      B.tip.show(`<h5>${B.titleCase(p.dataset.emo)}</h5><div class="row"><span>Share of Review Emotion</span><b>${p.dataset.pct}%</b></div>`, e.clientX, e.clientY);
+    } else if (onPetal) { onPetal = false; B.tip.hide(); }
   }
   function init() {
+    document.addEventListener("pointermove", petalTip);
     const el = document.getElementById("explorer-root");
     const genres = d3.rollup(B.films.flatMap((f) => f.g), (v) => v.length, (g) => g), gl = [...genres].sort((a, b) => b[1] - a[1]).slice(0, 14).map((d) => d[0]);
     const decs = [...new Set(B.films.map((f) => Math.floor(f.y / 10) * 10))].sort();
